@@ -1,7 +1,7 @@
 // La Gran Subasta - servidor sin dependencias (Node 18+).
 const os = require('os'), http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PORT = process.env.PORT || 3000;
-const ROUNDS = 20, PER = 3, MS = 30000, COINS = 100, MAX_TEAMS = 20, GRACE = 400;
+const ROUNDS = 20, PER = 3, MS = 30000, COINS = 100, MAX_TEAMS = 25, GRACE = 400;
 const CATS = {
   a: { e: '👀', items: ["Tiene forma de árbol de Navidad.", "Tiene forma de estrella de cinco puntas.", "Tiene forma de corazón.", "Tiene la piel cubierta de lunares.", "Es de color azul brillante.", "Tiene rayas de varios colores.", "Tiene forma de espiral.", "Parece una pequeña nube.", "Tiene pinchos blanditos por toda la superficie.", "Tiene el tamaño de una sandía gigante.", "Tiene forma de seta.", "Su piel cambia de color según la luz.", "Tiene aspecto de copo de nieve.", "Tiene forma de luna creciente.", "Parece un reno.", "Su interior tiene forma de mosaico.", "Tiene una corteza que brilla en la oscuridad.", "Parece estar hecha de madera.", "Tiene hojas que parecen alas.", "Tiene tres colores diferentes en capas."] },
   s: { e: '👅', items: ["Sabe a canela.", "Tiene sabor a chocolate.", "Sabe a algodón de azúcar.", "Tiene un sabor parecido al de la pizza.", "Sabe a caramelo de fresa.", "Tiene un toque de limón y menta.", "Sabe a palomitas de maíz.", "Tiene sabor a vainilla.", "Sabe a galletas recién horneadas.", "Tiene un sabor ligeramente picante.", "Sabe a helado de coco.", "Tiene un toque de miel.", "Sabe a regaliz.", "Tiene sabor a queso.", "Sabe a café con leche.", "Tiene sabor a tarta de manzana.", "Sabe a hierbabuena.", "Tiene un toque de galleta de jengibre.", "Sabe a dulce de leche.", "Cambia de sabor cada vez que la masticas."] },
@@ -62,7 +62,7 @@ const actions = {
     const t = g.teams[id];
     if (t) { if (g.ph === 'lobby') t.name = name; }
     else if (g.ph !== 'lobby') return { error: 'La subasta ya ha empezado.' };
-    else if (Object.keys(g.teams).length >= MAX_TEAMS) return { error: 'La sala está llena (20 equipos).' };
+    else if (Object.keys(g.teams).length >= MAX_TEAMS) return { error: 'La sala está llena (25 equipos).' };
     else g.teams[id] = { id, name, coins: COINS, cards: [] };
     push(g); return { ok: true };
   },

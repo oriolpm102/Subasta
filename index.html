@@ -94,7 +94,7 @@ function hFull(){
  const url=BASE+'/#'+st.code,n=st.teams.length;
  if(st.ph==='lobby'){let qr='';try{const q=qrcode(0,'M');q.addData(url);q.make();qr=`<img class="qr" alt="Código QR para unirse" src="${q.createDataURL(5,2)}">`}catch(e){qr=`<img class="qr" alt="Código QR para unirse" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(url)}">`}
   app.innerHTML=`<h1>La Gran Subasta</h1><div class="panel"><div class="row"><div class="center"><p class="mut">Código de la subasta</p><div class="code">${st.code.toUpperCase()}</div><p class="mut">Escanea el QR con la cámara del móvil y pon el nombre de tu equipo. Sin cuentas ni instalaciones.</p><p class="mut">Dirección: ${esc(url)}</p></div><div class="center">${qr}</div></div></div>
-  <div class="panel"><h3>${n} equipos dentro (máx. 20)</h3>${n?st.teams.map(t=>esc(t.n)).join(' · '):'<p class="mut">Todavía no se ha unido nadie.</p>'}</div>
+  <div class="panel"><h3>${n} equipos dentro (máx. 25)</h3>${n?st.teams.map(t=>esc(t.n)).join(' · '):'<p class="mut">Todavía no se ha unido nadie.</p>'}</div>
   <button ${n<2?'disabled':''} onclick="act('start')">Empezar la subasta</button> <span class="err" id="er"></span>`;return}
  if(st.ph==='bidding'){app.innerHTML=`<div class="top"><h2>Ronda ${st.r+1} de ${ROUNDS}</h2><span class="mut" id="cnt"></span></div><div class="timer" id="tm">${tl(left())}</div>
   <div class="row">${st.cards.map(c=>cardHTML(c)).join('')}</div><div class="panel"><h3>Marcador</h3>${score(st.teams)}</div><button class="ghost" onclick="act('close')">Cerrar ronda ahora</button>`;hUpdate();return}
