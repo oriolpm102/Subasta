@@ -79,7 +79,7 @@ function tick(){if(!st||st.ph!=='bidding')return;const l=left(),el=$('#tm');
  if(ROLE==='team'){document.querySelectorAll('.pb').forEach(i=>i.disabled=l<=0);const b=$('#sendb');if(b&&l<=0)b.disabled=true}}
 function render(){
  const k=st.ph+st.r;
- if(ROLE==='host'){if(k!==key||st.ph==='lobby'){key=k;hFull()}else hUpdate()}
+ if(ROLE==='host'){if(k!==key||st.ph==='lobby'||st.ph==='final'){key=k;hFull()}else hUpdate()}
  else{const me=st.teams.find(t=>t.id===ME),kk=k+(me?1:0);if(kk!==key){key=kk;pFull(me)}else pUpdate()}}
 function score(list){const t=list.slice().sort((a,b)=>b.k-a.k||b.c-a.c);
  return `<table><tr><th>Equipo</th><th class="n">Cartas</th><th class="n">Créditos</th></tr>${t.map(x=>`<tr class="${x.id===ME?'me':''}"><td>${esc(x.n)}</td><td class="n">${x.k}</td><td class="n">${x.c}</td></tr>`).join('')}</table>`}
@@ -102,7 +102,8 @@ function hFull(){
   app.innerHTML=`<h2>Resultados de la ronda ${st.r+1}</h2>${resHTML()}<div class="panel"><h3>Marcador</h3>${score(st.teams)}</div><button onclick="act('next')">${last?'Ver resultado final':'Siguiente ronda'}</button>`;return}
  const t=st.teams.slice().sort((a,b)=>b.k-a.k||b.c-a.c);
  app.innerHTML=`<h1>Subasta terminada</h1><div class="panel"><h3>Resumen final</h3>${score(t)}</div>
-  ${t.map(x=>`<div class="panel"><h3>${esc(x.n)}</h3>${x.cl&&x.cl.length?esc(x.cl.join(' · ')):'<span class="mut">Sin cartas</span>'}</div>`).join('')}`}
+  <h2>Hortalizas de Navidad (${Object.keys(st.descs||{}).length} de ${st.teams.length} recibidas)</h2><p class="mut">Solo las ves tú. Se van actualizando a medida que los equipos las envían.</p><button class="ghost" onclick="dl()">Descargar descripciones (.txt)</button>
+  ${t.map(x=>{const d=(st.descs||{})[x.id];return `<div class="panel"><h3>${esc(x.n)}</h3><p class="mut">${x.cl&&x.cl.length?esc(x.cl.join(' · ')):'Sin cartas'}</p>${d?`<h3>${esc(d.name||'Hortaliza sin nombre')}</h3><p style="white-space:pre-wrap">${esc(d.text)}</p>`:'<p class="mut">Aún no ha enviado su descripción.</p>'}</div>`}).join('')}`}
 function hUpdate(){const e=$('#cnt');if(e)e.textContent=`${st.nb} de ${st.teams.length} equipos han pujado`}
 async function act(a){const r=await api(a,{code:CODE,key:KEY});if(r.error&&$('#er'))$('#er').textContent=r.error}
 
@@ -118,7 +119,7 @@ function pFull(me){
   <p class="mut">Pon 0 en las cartas que no te interesen. Puedes cambiar las pujas hasta que acabe el tiempo; si dos equipos igualan, gana quien pujó antes.</p>`;pChk();pUpdate();return}
  if(st.ph==='results'){app.innerHTML=`${pHead(me)}<h2>Resultados de la ronda ${st.r+1}</h2>${resHTML()}<p class="mut">Esperando a la siguiente ronda…</p>`;return}
  const t=st.teams.slice().sort((a,b)=>b.k-a.k||b.c-a.c),pos=t.findIndex(x=>x.id===ME)+1;
- app.innerHTML=`<h1>Subasta terminada</h1><div class="panel"><h3>Tus cartas (${me.k})</h3>${(st.my&&st.my.length)?st.my.map(x=>'<p>'+esc(x)+'</p>').join(''):'<p class="mut">No has ganado ninguna carta.</p>'}<p>Te sobran <b>${me.c}</b> créditos.</p></div><div class="panel">${score(t)}</div>`}
+ app.innerHTML=`<h1>Subasta terminada</h1><div class="panel"><h3>Tus cartas (${me.k})</h3>${(st.my&&st.my.length)?st.my.map(x=>'<p>'+esc(x)+'</p>').join(''):'<p class="mut">No has ganado ninguna carta.</p>'}<p>Te sobran <b>${me.c}</b> créditos.</p></div><div class="panel"><h3>Crea tu hortaliza de Navidad</h3><p class="mut">Usa tus cartas para describirla. Solo la verá el presentador.</p><label for="hn">Nombre de la hortaliza</label><input id="hn" maxlength="60" value="${esc((st.mydesc||{}).name||'')}"><label for="ht">Descripción</label><textarea id="ht" rows="7" maxlength="1500" style="width:100%;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg)">${esc((st.mydesc||{}).text||'')}</textarea><p class="err" id="derr"></p><button onclick="sendDesc()">Enviar al presentador</button> <span id="dst" class="ok">${st.mydesc?'Enviada ✓ (puedes cambiarla y volver a enviar)':''}</span></div><div class="panel">${score(t)}</div>`}
 function pUpdate(){
  if(st.ph==='lobby'){const e=$('#pl');if(e)e.textContent=`Hay ${st.teams.length} equipos. Esperando a que el presentador empiece.`}
  if(st.ph==='bidding'){const e=$('#pst');if(e&&st.sent&&!e.dataset.err)e.textContent='Pujas recibidas ✓'}}
@@ -128,5 +129,7 @@ function pChk(){const me=st.teams.find(t=>t.id===ME),s=pVals().reduce((a,b)=>a+b
  const e=$('#pst');if(e){e.textContent='';delete e.dataset.err}}
 async function pSend(){const e=$('#pst');e.textContent='Enviando…';const r=await api('bid',{code:CODE,id:ME,b:pVals()});
  if(r.error){e.textContent='';$('#perr').textContent=r.error}else e.textContent='Pujas recibidas ✓'}
+async function sendDesc(){const t=$('#ht').value.trim();if(!t){$('#derr').textContent='Escribe la descripción.';return}$('#derr').textContent='';$('#dst').textContent='Enviando…';const r=await api('describe',{code:CODE,id:ME,name:$('#hn').value,text:t});if(r.error){$('#dst').textContent='';$('#derr').textContent=r.error}else $('#dst').textContent='Enviada ✓ (puedes cambiarla y volver a enviar)'}
+function dl(){const L=st.teams.map(x=>{const d=(st.descs||{})[x.id]||{};return x.n+'\nCartas: '+((x.cl||[]).join(' | ')||'ninguna')+'\nHortaliza: '+(d.name||'-')+'\n'+(d.text||'(sin descripción)')+'\n'}).join('\n----------\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([L],{type:'text/plain;charset=utf-8'}));a.download='hortalizas-navidad.txt';a.click()}
 home();
 </script></body></html>

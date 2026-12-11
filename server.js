@@ -28,8 +28,8 @@ function snap(g, c) {
     cards: g.ph === 'bidding' || g.ph === 'results' ? cur(g) : [],
     teams: T.map(t => ({ id: t.id, n: t.name, c: t.coins, k: t.cards.length, ...(g.ph === 'final' ? { cl: t.cards.map(x => x.e + ' ' + x.n) } : {}) })),
     nb: bidders.length, res: g.ph === 'results' ? g.res : null };
-  if (c.role === 'host') s.bidders = bidders;
-  else { s.sent = bidders.includes(c.id); if (g.teams[c.id]) s.my = g.teams[c.id].cards.map(x => x.e + ' ' + x.n); if (g.bids[c.id]) s.mine = g.bids[c.id].map(x => x.a); }
+  if (c.role === 'host') { s.bidders = bidders; s.descs = {}; T.forEach(t => { if (t.desc) s.descs[t.id] = t.desc; }); }
+  else { s.sent = bidders.includes(c.id); if (g.teams[c.id]) { s.my = g.teams[c.id].cards.map(x => x.e + ' ' + x.n); s.mydesc = g.teams[c.id].desc || null; } if (g.bids[c.id]) s.mine = g.bids[c.id].map(x => x.a); }
   return s;
 }
 function push(g) { for (const c of g.cl) c.res.write('data: ' + JSON.stringify(snap(g, c)) + '\n\n'); }
@@ -81,6 +81,14 @@ const actions = {
     if (g.ph !== 'lobby' || Object.keys(g.teams).length < 2) return { error: 'Hacen falta al menos 2 equipos.' };
     startRound(g); return { ok: true };
   },
+  describe: (b, g) => {
+    const t = g.teams[b.id];
+    if (!t || g.ph !== 'final') return { error: 'Todavía no se puede enviar la descripción.' };
+    const text = String(b.text || '').replace(/[<>]/g, '').trim().slice(0, 1500);
+    if (!text) return { error: 'Escribe la descripción.' };
+    t.desc = { name: String(b.name || '').replace(/[<>]/g, '').trim().slice(0, 60), text };
+    push(g); return { ok: true };
+  },
   close: (b, g) => { if (b.key !== g.key) return { error: 'No autorizado.' }; resolve(g); return { ok: true }; },
   next: (b, g) => {
     if (b.key !== g.key) return { error: 'No autorizado.' };
@@ -105,7 +113,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'GET' && u.pathname === '/api/lan') return send(res, 200, { ips: lanIPs() });
   if (req.method === 'POST' && u.pathname.startsWith('/api/')) {
-    let body = ''; req.on('data', d => { body += d; if (body.length > 5000) req.destroy(); });
+    let body = ''; req.on('data', d => { body += d; if (body.length > 8000) req.destroy(); });
     req.on('end', () => {
       let b = {}; try { b = JSON.parse(body || '{}'); } catch (e) { return send(res, 400, { error: 'Datos no válidos.' }); }
       const act = actions[u.pathname.slice(5)];
