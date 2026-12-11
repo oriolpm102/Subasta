@@ -15,9 +15,9 @@ p{margin:.3em 0 .8em}.mut{color:var(--mut)}
 .panel{background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:16px;margin:12px 0}
 .row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1 1 180px}
 .card{border:2px solid var(--k,var(--bd));border-radius:10px;padding:14px;background:var(--pn);text-align:center}
-.card .em{font-size:2.6rem;line-height:1.1}.card .nm{font-family:Georgia,serif;font-weight:700;margin:.2em 0}
+.card .em{font-size:2.6rem;line-height:1.1}.card .nm{font-family:Georgia,serif;font-weight:700;margin:.2em 0;font-size:1.05rem}
 .card .rr{color:var(--k);font-weight:700;font-size:.9rem}
-.k-c{--k:var(--c)}.k-r{--k:var(--r)}.k-e{--k:var(--e)}.k-l{--k:var(--l)}
+.k-a{--k:var(--r)}.k-s{--k:var(--l)}.k-c{--k:var(--ac)}
 label{display:block;font-weight:600;margin:10px 0 4px}
 input{width:100%;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg)}
 input[type=number]{font-size:1.4rem;text-align:center;font-weight:700}
@@ -34,10 +34,10 @@ tr.win td{font-weight:700;color:var(--ac)}tr.me td{background:color-mix(in srgb,
 .qr{width:220px;max-width:100%;image-rendering:pixelated;background:#fff;border-radius:8px;padding:6px}
 </style></head><body><main id="app"></main>
 <script>
-const ROUNDS=20,RAR={c:{n:'Común',v:2},r:{n:'Rara',v:4},e:{n:'Épica',v:7},l:{n:'Legendaria',v:11}};
+const ROUNDS=20,CAT={a:'Aspecto',s:'Sabor',c:'Cultivo'};
 const app=document.querySelector('#app'),$=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const cardHTML=(c,x)=>`<div class="card k-${c.k}"><div class="em">${c.e}</div><div class="nm">${esc(c.n)}</div><div class="rr">${RAR[c.k].n} · ${RAR[c.k].v} pts</div>${x||''}</div>`;
+const cardHTML=(c,x)=>`<div class="card k-${c.k}"><div class="em">${c.e}</div><div class="nm">${esc(c.n)}</div><div class="rr">${CAT[c.k]}</div>${x||''}</div>`;
 const tl=s=>Math.max(0,Math.ceil(s/1000));
 const api=(p,b)=>fetch('/api/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({error:location.protocol==='file:'?'Has abierto el archivo directamente. Hay que abrir la dirección del servidor (la URL publicada, o http://localhost:3000 si lo ejecutas en tu ordenador).':'Sin conexión con el servidor. Comprueba que está en marcha (los planes gratuitos tardan hasta 1 minuto en despertar) y que abres su dirección.'}));
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
@@ -81,8 +81,8 @@ function render(){
  const k=st.ph+st.r;
  if(ROLE==='host'){if(k!==key||st.ph==='lobby'){key=k;hFull()}else hUpdate()}
  else{const me=st.teams.find(t=>t.id===ME),kk=k+(me?1:0);if(kk!==key){key=kk;pFull(me)}else pUpdate()}}
-function score(list){const t=list.slice().sort((a,b)=>b.p-a.p||b.c-a.c);
- return `<table><tr><th>Equipo</th><th class="n">Cartas</th><th class="n">Puntos</th><th class="n">Créditos</th></tr>${t.map(x=>`<tr class="${x.id===ME?'me':''}"><td>${esc(x.n)}</td><td class="n">${x.k}</td><td class="n">${x.p}</td><td class="n">${x.c}</td></tr>`).join('')}</table>`}
+function score(list){const t=list.slice().sort((a,b)=>b.k-a.k||b.c-a.c);
+ return `<table><tr><th>Equipo</th><th class="n">Cartas</th><th class="n">Créditos</th></tr>${t.map(x=>`<tr class="${x.id===ME?'me':''}"><td>${esc(x.n)}</td><td class="n">${x.k}</td><td class="n">${x.c}</td></tr>`).join('')}</table>`}
 const nameOf=id=>(st.teams.find(t=>t.id===id)||{n:'?'}).n;
 function resHTML(){return st.cards.map((c,i)=>{const r=st.res[i],mine=ROLE==='team'&&r.w===ME;
  const msg=r.w?(mine?'¡Es tuya! Pagas '+r.m+' créditos':esc(nameOf(r.w))+' se la lleva por '+r.m+' créditos'):'Nadie pujó: carta desierta';
@@ -100,14 +100,14 @@ function hFull(){
   <div class="row">${st.cards.map(c=>cardHTML(c)).join('')}</div><div class="panel"><h3>Marcador</h3>${score(st.teams)}</div><button class="ghost" onclick="act('close')">Cerrar ronda ahora</button>`;hUpdate();return}
  if(st.ph==='results'){const last=st.r===ROUNDS-1;
   app.innerHTML=`<h2>Resultados de la ronda ${st.r+1}</h2>${resHTML()}<div class="panel"><h3>Marcador</h3>${score(st.teams)}</div><button onclick="act('next')">${last?'Ver resultado final':'Siguiente ronda'}</button>`;return}
- const t=st.teams.slice().sort((a,b)=>b.p-a.p||b.c-a.c);
- app.innerHTML=`<h1>Subasta terminada</h1><div class="panel center"><p class="mut">Ganador</p><h2>${esc(t[0].n)}</h2><p>${t[0].p} puntos y ${t[0].c} créditos sobrantes</p></div><div class="panel"><h3>Clasificación final</h3>${score(t)}</div>
+ const t=st.teams.slice().sort((a,b)=>b.k-a.k||b.c-a.c);
+ app.innerHTML=`<h1>Subasta terminada</h1><div class="panel"><h3>Resumen final</h3>${score(t)}</div>
   ${t.map(x=>`<div class="panel"><h3>${esc(x.n)}</h3>${x.cl&&x.cl.length?esc(x.cl.join(' · ')):'<span class="mut">Sin cartas</span>'}</div>`).join('')}`}
 function hUpdate(){const e=$('#cnt');if(e)e.textContent=`${st.nb} de ${st.teams.length} equipos han pujado`}
 async function act(a){const r=await api(a,{code:CODE,key:KEY});if(r.error&&$('#er'))$('#er').textContent=r.error}
 
 /* equipos */
-function pHead(me){return `<div class="top"><h3>${esc(me.n)}</h3><span><b>${me.c}</b> créditos · <b>${me.p}</b> pts</span></div>`}
+function pHead(me){return `<div class="top"><h3>${esc(me.n)}</h3><span><b>${me.c}</b> créditos</span></div>${st.my&&st.my.length?`<details class="panel"><summary>Tus cartas (${st.my.length})</summary>${st.my.map(x=>'<p>'+esc(x)+'</p>').join('')}</details>`:''}`}
 function pFull(me){
  if(!me){app.innerHTML=`<h1>La Gran Subasta</h1><div class="panel"><p>Entrando en la sala…</p></div>`;return}
  if(st.ph==='lobby'){app.innerHTML=`<h1>Estás dentro</h1><div class="panel"><h3>${esc(me.n)}</h3><p id="pl"></p></div>`;pUpdate();return}
@@ -117,8 +117,8 @@ function pFull(me){
   <p>Total pujado: <b id="ptot">0</b> / ${me.c}</p><p class="err" id="perr"></p><button id="sendb" onclick="pSend()">Enviar pujas</button> <span id="pst" class="ok"></span>
   <p class="mut">Pon 0 en las cartas que no te interesen. Puedes cambiar las pujas hasta que acabe el tiempo; si dos equipos igualan, gana quien pujó antes.</p>`;pChk();pUpdate();return}
  if(st.ph==='results'){app.innerHTML=`${pHead(me)}<h2>Resultados de la ronda ${st.r+1}</h2>${resHTML()}<p class="mut">Esperando a la siguiente ronda…</p>`;return}
- const t=st.teams.slice().sort((a,b)=>b.p-a.p||b.c-a.c),pos=t.findIndex(x=>x.id===ME)+1;
- app.innerHTML=`<h1>Subasta terminada</h1><div class="panel center"><p class="mut">Tu posición</p><h2>${pos}.º de ${t.length}</h2><p>${me.p} puntos · ${me.k} cartas · ${me.c} créditos</p></div><div class="panel">${score(t)}</div>`}
+ const t=st.teams.slice().sort((a,b)=>b.k-a.k||b.c-a.c),pos=t.findIndex(x=>x.id===ME)+1;
+ app.innerHTML=`<h1>Subasta terminada</h1><div class="panel"><h3>Tus cartas (${me.k})</h3>${(st.my&&st.my.length)?st.my.map(x=>'<p>'+esc(x)+'</p>').join(''):'<p class="mut">No has ganado ninguna carta.</p>'}<p>Te sobran <b>${me.c}</b> créditos.</p></div><div class="panel">${score(t)}</div>`}
 function pUpdate(){
  if(st.ph==='lobby'){const e=$('#pl');if(e)e.textContent=`Hay ${st.teams.length} equipos. Esperando a que el presentador empiece.`}
  if(st.ph==='bidding'){const e=$('#pst');if(e&&st.sent&&!e.dataset.err)e.textContent='Pujas recibidas ✓'}}

@@ -2,25 +2,23 @@
 const os = require('os'), http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PORT = process.env.PORT || 3000;
 const ROUNDS = 20, PER = 3, MS = 30000, COINS = 100, MAX_TEAMS = 20, GRACE = 400;
-const RAR = { c: 2, r: 4, e: 7, l: 11 };
-const POOL = {
-c:'🗡️ Daga oxidada;🥾 Botas gastadas;🕯️ Vela eterna;🧺 Cesta de mimbre;💰 Moneda antigua;🔔 Campana rota;🍞 Pan duro;🧦 Calcetín de la suerte;🌳 Tronco hueco;🗝️ Llave sin cerradura;📜 Pergamino borroso;🥄 Cuchara de plata;🪶 Pluma de cuervo;🧭 Brújula torcida;🍄 Seta curiosa;🔍 Lupa agrietada;🧪 Poción dudosa;🎲 Dado trucado;🧵 Cuerda larga;🔦 Linterna vieja;🧣 Bufanda de lana;🥕 Zanahoria dorada;⛏️ Pico mellado;🎻 Violín desafinado',
-r:'🛡️ Escudo de roble;🏹 Arco élfico;📖 Libro de hechizos;💍 Anillo de cobre;🧙 Sombrero de mago;🦉 Búho mensajero;🗺️ Mapa del tesoro;🍷 Vino ancestral;✨ Varita de fresno;🔮 Bola de cristal;🧤 Guantes de sigilo;👑 Corona menor;🐴 Corcel veloz;⚗️ Elixir de fuerza;🕰️ Reloj encantado;🦴 Hueso de dragón;🎭 Máscara veneciana;🎸 Laúd del bardo',
-e:'⚔️ Espada de fuego;🧿 Amuleto del ojo;🥚 Huevo de dragón;🌙 Capa lunar;💎 Gema de tormenta;🏺 Ánfora de los dioses;🔱 Tridente marino;🦄 Cuerno de unicornio;🕊️ Alas de ángel;📿 Collar de ámbar;🌋 Corazón volcánico;🎐 Campanilla astral',
-l:'👑 Corona del Rey Eterno;🌟 Estrella caída;🗡️ Excalibur;🏆 Santo Grial;☀️ Orbe solar;🐲 Dragón dorado' };
+const CATS = {
+  a: { e: '👀', items: ["Tiene forma de árbol de Navidad.", "Tiene forma de estrella de cinco puntas.", "Tiene forma de corazón.", "Tiene la piel cubierta de lunares.", "Es de color azul brillante.", "Tiene rayas de varios colores.", "Tiene forma de espiral.", "Parece una pequeña nube.", "Tiene pinchos blanditos por toda la superficie.", "Tiene el tamaño de una sandía gigante.", "Tiene forma de seta.", "Su piel cambia de color según la luz.", "Tiene aspecto de copo de nieve.", "Tiene forma de luna creciente.", "Parece un reno.", "Su interior tiene forma de mosaico.", "Tiene una corteza que brilla en la oscuridad.", "Parece estar hecha de madera.", "Tiene hojas que parecen alas.", "Tiene tres colores diferentes en capas."] },
+  s: { e: '👅', items: ["Sabe a canela.", "Tiene sabor a chocolate.", "Sabe a algodón de azúcar.", "Tiene un sabor parecido al de la pizza.", "Sabe a caramelo de fresa.", "Tiene un toque de limón y menta.", "Sabe a palomitas de maíz.", "Tiene sabor a vainilla.", "Sabe a galletas recién horneadas.", "Tiene un sabor ligeramente picante.", "Sabe a helado de coco.", "Tiene un toque de miel.", "Sabe a regaliz.", "Tiene sabor a queso.", "Sabe a café con leche.", "Tiene sabor a tarta de manzana.", "Sabe a hierbabuena.", "Tiene un toque de galleta de jengibre.", "Sabe a dulce de leche.", "Cambia de sabor cada vez que la masticas."] },
+  c: { e: '🌱', items: ["Se cultiva especialmente bien en climas fríos.", "Solo crece durante la noche.", "Necesita mucha luz solar para crecer.", "Crece mejor bajo tierra.", "Se desarrolla perfectamente en zonas desérticas.", "Puede crecer sin necesidad de tierra.", "Crece más rápido cuando escucha música.", "Solo germina durante la primavera.", "Necesita temperaturas bajo cero para desarrollarse.", "Crece en árboles muy altos.", "Se cultiva en pequeñas macetas.", "Solo crece en terrenos de montaña.", "Puede crecer en cualquier estación del año.", "Necesita muy poca agua para sobrevivir.", "Crece mejor cuando recibe cuidados diarios.", "Se desarrolla bajo el agua.", "Solo da frutos una vez cada cinco años.", "Puede crecer en cuestión de horas.", "Necesita temperaturas muy elevadas.", "Sus semillas deben congelarse antes de plantarlas."] }
+};
 
 const games = {};
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const pts = t => t.cards.reduce((s, c) => s + RAR[c.k], 0);
 const rnd = n => Array.from({ length: n }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.random() * 31 | 0]).join('');
 const cur = g => g.deck.slice(g.r * PER, g.r * PER + PER);
 
 function newGame() {
   let code; do code = rnd(4); while (games[code]);
-  const all = [];
-  for (const k in POOL) POOL[k].split(';').forEach(s => { const i = s.indexOf(' '); all.push({ k, e: s.slice(0, i), n: s.slice(i + 1) }); });
+  const cols = Object.keys(CATS).map(k => shuffle(CATS[k].items).map(n => ({ k, e: CATS[k].e, n })));
+  const deck = []; for (let r = 0; r < ROUNDS; r++) cols.forEach(c => deck.push(c[r]));
   return games[code] = { code, key: crypto.randomBytes(8).toString('hex'), ph: 'lobby', r: 0, teams: {}, bids: {}, end: 0, res: null,
-    deck: shuffle(all).slice(0, ROUNDS * PER), timer: null, cl: new Set(), at: Date.now() };
+    deck, timer: null, cl: new Set(), at: Date.now() };
 }
 
 function snap(g, c) {
@@ -28,10 +26,10 @@ function snap(g, c) {
   const bidders = Object.keys(g.bids).filter(id => g.bids[id].some(x => x.a > 0));
   const s = { ph: g.ph, code: g.code, r: g.r, left: Math.max(0, g.end - Date.now()),
     cards: g.ph === 'bidding' || g.ph === 'results' ? cur(g) : [],
-    teams: T.map(t => ({ id: t.id, n: t.name, c: t.coins, p: pts(t), k: t.cards.length, ...(g.ph === 'final' ? { cl: t.cards.map(x => x.e + ' ' + x.n) } : {}) })),
+    teams: T.map(t => ({ id: t.id, n: t.name, c: t.coins, k: t.cards.length, ...(g.ph === 'final' ? { cl: t.cards.map(x => x.e + ' ' + x.n) } : {}) })),
     nb: bidders.length, res: g.ph === 'results' ? g.res : null };
   if (c.role === 'host') s.bidders = bidders;
-  else { s.sent = bidders.includes(c.id); if (g.bids[c.id]) s.mine = g.bids[c.id].map(x => x.a); }
+  else { s.sent = bidders.includes(c.id); if (g.teams[c.id]) s.my = g.teams[c.id].cards.map(x => x.e + ' ' + x.n); if (g.bids[c.id]) s.mine = g.bids[c.id].map(x => x.a); }
   return s;
 }
 function push(g) { for (const c of g.cl) c.res.write('data: ' + JSON.stringify(snap(g, c)) + '\n\n'); }
