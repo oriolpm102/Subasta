@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La Gran Subasta</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+:root{--bg:#eef1f4;--fg:#16202b;--mut:#5d6b7a;--pn:#fff;--bd:#cfd7e0;--ac:#0e6b63;--acf:#fff;--c:#6b7280;--r:#2563eb;--e:#9333ea;--l:#b7791f;--bad:#b42318;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#12171d;--fg:#e8edf2;--mut:#98a5b3;--pn:#1c232c;--bd:#2f3946;--ac:#3cc2b3;--acf:#07201d;--c:#9ca3af;--r:#60a5fa;--e:#c084fc;--l:#f2b84b;--bad:#ff8b7d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:900px;margin:0 auto;padding:18px 16px 40px}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:0 0 .4em;line-height:1.15}
+h1{font-size:2.3rem}h2{font-size:1.5rem}h3{font-size:1.1rem}
+p{margin:.3em 0 .8em}.mut{color:var(--mut)}
+.panel{background:var(--pn);border:1px solid var(--bd);border-radius:10px;padding:16px;margin:12px 0}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1 1 180px}
+.card{border:2px solid var(--k,var(--bd));border-radius:10px;padding:14px;background:var(--pn);text-align:center}
+.card .em{font-size:2.6rem;line-height:1.1}.card .nm{font-family:Georgia,serif;font-weight:700;margin:.2em 0}
+.card .rr{color:var(--k);font-weight:700;font-size:.9rem}
+.k-c{--k:var(--c)}.k-r{--k:var(--r)}.k-e{--k:var(--e)}.k-l{--k:var(--l)}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input{width:100%;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg)}
+input[type=number]{font-size:1.4rem;text-align:center;font-weight:700}
+button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:12px 20px;background:var(--ac);color:var(--acf);cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}button.ghost{background:transparent;color:var(--fg);border:1px solid var(--bd)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;text-align:left;border-bottom:1px solid var(--bd)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.win td{font-weight:700;color:var(--ac)}tr.me td{background:color-mix(in srgb,var(--ac) 14%,transparent)}
+.err{color:var(--bad);font-weight:600;min-height:1.4em}.ok{color:var(--ac);font-weight:700}.center{text-align:center}
+.timer{font:700 4rem/1 Georgia,serif;text-align:center;font-variant-numeric:tabular-nums}.timer.low{color:var(--bad)}
+.code{font:700 3.4rem/1 Georgia,serif;letter-spacing:.15em}
+.qr{width:220px;max-width:100%;image-rendering:pixelated;background:#fff;border-radius:8px;padding:6px}
+</style></head><body><main id="app"></main>
+<script>
+const ROUNDS=20,RAR={c:{n:'Común',v:2},r:{n:'Rara',v:4},e:{n:'Épica',v:7},l:{n:'Legendaria',v:11}};
+const app=document.querySelector('#app'),$=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cardHTML=(c,x)=>`<div class="card k-${c.k}"><div class="em">${c.e}</div><div class="nm">${esc(c.n)}</div><div class="rr">${RAR[c.k].n} · ${RAR[c.k].v} pts</div>${x||''}</div>`;
+const tl=s=>Math.max(0,Math.ceil(s/1000));
+const api=(p,b)=>fetch('/api/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({error:location.protocol==='file:'?'Has abierto el archivo directamente. Hay que abrir la dirección del servidor (la URL publicada, o http://localhost:3000 si lo ejecutas en tu ordenador).':'Sin conexión con el servidor. Comprueba que está en marcha (los planes gratuitos tardan hasta 1 minuto en despertar) y que abres su dirección.'}));
+const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let BASE=location.origin;
+if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))fetch('/api/lan').then(r=>r.json()).then(d=>{if(d.ips&&d.ips[0])BASE='http://'+d.ips[0]+(location.port?':'+location.port:'')}).catch(()=>{});
+let ROLE='',CODE='',KEY='',ME='',NAME='',st=null,recv=0,key='',es=null;
+const left=()=>st?st.left-(Date.now()-recv):0;
+
+function connect(){
+ if(es)es.close();
+ es=new EventSource('/api/events?'+new URLSearchParams({code:CODE,role:ROLE,id:ME,key:KEY}));
+ es.onmessage=e=>{st=JSON.parse(e.data);recv=Date.now();render()};
+ setInterval(tick,250)}
+function home(){
+ const h=location.hash.replace('#','').trim(),hs=ls.get('sub_host');
+ if(/^[a-z0-9]{4}$/i.test(h)){if(ls.get('sub_code')===h.toLowerCase()&&ls.get('sub_name'))return autoJoin(h.toLowerCase());return playerForm(h)}
+ app.innerHTML=`<h1>La Gran Subasta</h1><p class="mut">${ROUNDS} rondas de 3 cartas. Cada ronda dura 30 segundos y los equipos pujan en secreto desde su propio móvil.</p>
+ <div class="row"><div class="panel"><h3>Soy el presentador</h3><p>Crea la subasta y enseña el código o el QR.</p><button onclick="hostCreate()">Crear subasta</button>${hs?' <button class="ghost" onclick="hostResume()">Reanudar la anterior</button>':''}<p class="err" id="er"></p></div>
+ <div class="panel"><h3>Soy un equipo</h3><p>Entra con el código de 4 letras.</p><button class="ghost" onclick="playerForm('')">Unirme</button></div></div>`}
+async function hostCreate(){const r=await api('create',{});if(r.error)return $('#er').textContent=r.error;
+ ROLE='host';CODE=r.code;KEY=r.key;ls.set('sub_host',CODE+':'+KEY);key='';connect()}
+async function hostResume(){const [c,k]=ls.get('sub_host').split(':');const r=await api('check',{code:c});
+ if(r.error){ls.set('sub_host','');return home()}ROLE='host';CODE=c;KEY=k;key='';connect()}
+function playerForm(code){
+ if(code){const nm=ls.get('sub_name')||'Equipo '+(100+Math.random()*900|0);app.innerHTML=`<h1>¡Bienvenido a la subasta!</h1><div class="panel"><label for="nm">Nombre de tu equipo</label><input id="nm" maxlength="20" value="${esc(nm)}"><input id="cd" type="hidden" value="${esc(code)}"><p class="err" id="er"></p><button onclick="playerJoin()">Entrar y jugar</button></div>`;return}
+ app.innerHTML=`<h1>Unirse a la subasta</h1><div class="panel"><label for="cd">Código</label><input id="cd" maxlength="4" value="${esc(code)}" autocapitalize="characters" autocomplete="off">
+ <label for="nm">Nombre del equipo</label><input id="nm" maxlength="20" value="${esc(ls.get('sub_name'))}"><p class="err" id="er"></p>
+ <button onclick="playerJoin()">Entrar</button> <button class="ghost" onclick="location.hash='';home()">Atrás</button></div>`}
+async function autoJoin(c){ME=ls.get('sub_id');NAME=ls.get('sub_name');const r=await api('join',{code:c,id:ME,name:NAME});if(r.error)return playerForm(c);ROLE='team';CODE=c;key='';connect()}
+async function playerJoin(){
+ const code=$('#cd').value.trim().toLowerCase(),name=$('#nm').value.trim();
+ if(!/^[a-z0-9]{4}$/.test(code)||!name)return $('#er').textContent='Escribe el código de 4 caracteres y el nombre del equipo.';
+ ME=ls.get('sub_id')||Math.random().toString(36).slice(2,10);ls.set('sub_id',ME);ls.set('sub_name',name);ls.set('sub_code',code);
+ const r=await api('join',{code,id:ME,name});if(r.error)return $('#er').textContent=r.error;
+ ROLE='team';CODE=code;NAME=name;key='';connect()}
+
+function tick(){if(!st||st.ph!=='bidding')return;const l=left(),el=$('#tm');
+ if(el){el.textContent=tl(l);el.classList.toggle('low',l<=10000)}
+ if(ROLE==='team'){document.querySelectorAll('.pb').forEach(i=>i.disabled=l<=0);const b=$('#sendb');if(b&&l<=0)b.disabled=true}}
+function render(){
+ const k=st.ph+st.r;
+ if(ROLE==='host'){if(k!==key||st.ph==='lobby'){key=k;hFull()}else hUpdate()}
+ else{const me=st.teams.find(t=>t.id===ME),kk=k+(me?1:0);if(kk!==key){key=kk;pFull(me)}else pUpdate()}}
+function score(list){const t=list.slice().sort((a,b)=>b.p-a.p||b.c-a.c);
+ return `<table><tr><th>Equipo</th><th class="n">Cartas</th><th class="n">Puntos</th><th class="n">Créditos</th></tr>${t.map(x=>`<tr class="${x.id===ME?'me':''}"><td>${esc(x.n)}</td><td class="n">${x.k}</td><td class="n">${x.p}</td><td class="n">${x.c}</td></tr>`).join('')}</table>`}
+const nameOf=id=>(st.teams.find(t=>t.id===id)||{n:'?'}).n;
+function resHTML(){return st.cards.map((c,i)=>{const r=st.res[i],mine=ROLE==='team'&&r.w===ME;
+ const msg=r.w?(mine?'¡Es tuya! Pagas '+r.m+' créditos':esc(nameOf(r.w))+' se la lleva por '+r.m+' créditos'):'Nadie pujó: carta desierta';
+ const tbl=ROLE==='host'&&r.b.length?`<table>${r.b.map(([id,a])=>`<tr class="${id===r.w?'win':''}"><td>${esc(nameOf(id))}</td><td class="n">${a}</td></tr>`).join('')}</table>`:'';
+ return `<div class="panel"><div class="row"><div style="flex:0 1 160px">${cardHTML(c)}</div><div><h3>${msg}</h3>${r.tie?'<p class="mut">Hubo empate: ganó la puja más rápida.</p>':''}${tbl}</div></div></div>`}).join('')}
+
+/* presentador */
+function hFull(){
+ const url=BASE+'/#'+st.code,n=st.teams.length;
+ if(st.ph==='lobby'){let qr='';try{const q=qrcode(0,'M');q.addData(url);q.make();qr=`<img class="qr" alt="Código QR para unirse" src="${q.createDataURL(5,2)}">`}catch(e){qr=`<img class="qr" alt="Código QR para unirse" src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(url)}">`}
+  app.innerHTML=`<h1>La Gran Subasta</h1><div class="panel"><div class="row"><div class="center"><p class="mut">Código de la subasta</p><div class="code">${st.code.toUpperCase()}</div><p class="mut">Escanea el QR con la cámara del móvil y pon el nombre de tu equipo. Sin cuentas ni instalaciones.</p><p class="mut">Dirección: ${esc(url)}</p></div><div class="center">${qr}</div></div></div>
+  <div class="panel"><h3>${n} equipos dentro (máx. 20)</h3>${n?st.teams.map(t=>esc(t.n)).join(' · '):'<p class="mut">Todavía no se ha unido nadie.</p>'}</div>
+  <button ${n<2?'disabled':''} onclick="act('start')">Empezar la subasta</button> <span class="err" id="er"></span>`;return}
+ if(st.ph==='bidding'){app.innerHTML=`<div class="top"><h2>Ronda ${st.r+1} de ${ROUNDS}</h2><span class="mut" id="cnt"></span></div><div class="timer" id="tm">${tl(left())}</div>
+  <div class="row">${st.cards.map(c=>cardHTML(c)).join('')}</div><div class="panel"><h3>Marcador</h3>${score(st.teams)}</div><button class="ghost" onclick="act('close')">Cerrar ronda ahora</button>`;hUpdate();return}
+ if(st.ph==='results'){const last=st.r===ROUNDS-1;
+  app.innerHTML=`<h2>Resultados de la ronda ${st.r+1}</h2>${resHTML()}<div class="panel"><h3>Marcador</h3>${score(st.teams)}</div><button onclick="act('next')">${last?'Ver resultado final':'Siguiente ronda'}</button>`;return}
+ const t=st.teams.slice().sort((a,b)=>b.p-a.p||b.c-a.c);
+ app.innerHTML=`<h1>Subasta terminada</h1><div class="panel center"><p class="mut">Ganador</p><h2>${esc(t[0].n)}</h2><p>${t[0].p} puntos y ${t[0].c} créditos sobrantes</p></div><div class="panel"><h3>Clasificación final</h3>${score(t)}</div>
+  ${t.map(x=>`<div class="panel"><h3>${esc(x.n)}</h3>${x.cl&&x.cl.length?esc(x.cl.join(' · ')):'<span class="mut">Sin cartas</span>'}</div>`).join('')}`}
+function hUpdate(){const e=$('#cnt');if(e)e.textContent=`${st.nb} de ${st.teams.length} equipos han pujado`}
+async function act(a){const r=await api(a,{code:CODE,key:KEY});if(r.error&&$('#er'))$('#er').textContent=r.error}
+
+/* equipos */
+function pHead(me){return `<div class="top"><h3>${esc(me.n)}</h3><span><b>${me.c}</b> créditos · <b>${me.p}</b> pts</span></div>`}
+function pFull(me){
+ if(!me){app.innerHTML=`<h1>La Gran Subasta</h1><div class="panel"><p>Entrando en la sala…</p></div>`;return}
+ if(st.ph==='lobby'){app.innerHTML=`<h1>Estás dentro</h1><div class="panel"><h3>${esc(me.n)}</h3><p id="pl"></p></div>`;pUpdate();return}
+ if(st.ph==='bidding'){const m=st.mine||[0,0,0];
+  app.innerHTML=`${pHead(me)}<h2>Ronda ${st.r+1} de ${ROUNDS}</h2><div class="timer" id="tm">${tl(left())}</div>
+  <div class="row">${st.cards.map((c,i)=>cardHTML(c,`<label for="b${i}">Tu puja</label><input class="pb" id="b${i}" type="number" inputmode="numeric" min="0" step="1" value="${m[i]||0}" oninput="pChk()">`)).join('')}</div>
+  <p>Total pujado: <b id="ptot">0</b> / ${me.c}</p><p class="err" id="perr"></p><button id="sendb" onclick="pSend()">Enviar pujas</button> <span id="pst" class="ok"></span>
+  <p class="mut">Pon 0 en las cartas que no te interesen. Puedes cambiar las pujas hasta que acabe el tiempo; si dos equipos igualan, gana quien pujó antes.</p>`;pChk();pUpdate();return}
+ if(st.ph==='results'){app.innerHTML=`${pHead(me)}<h2>Resultados de la ronda ${st.r+1}</h2>${resHTML()}<p class="mut">Esperando a la siguiente ronda…</p>`;return}
+ const t=st.teams.slice().sort((a,b)=>b.p-a.p||b.c-a.c),pos=t.findIndex(x=>x.id===ME)+1;
+ app.innerHTML=`<h1>Subasta terminada</h1><div class="panel center"><p class="mut">Tu posición</p><h2>${pos}.º de ${t.length}</h2><p>${me.p} puntos · ${me.k} cartas · ${me.c} créditos</p></div><div class="panel">${score(t)}</div>`}
+function pUpdate(){
+ if(st.ph==='lobby'){const e=$('#pl');if(e)e.textContent=`Hay ${st.teams.length} equipos. Esperando a que el presentador empiece.`}
+ if(st.ph==='bidding'){const e=$('#pst');if(e&&st.sent&&!e.dataset.err)e.textContent='Pujas recibidas ✓'}}
+const pVals=()=>[0,1,2].map(i=>Math.max(0,Math.floor(+($('#b'+i).value)||0)));
+function pChk(){const me=st.teams.find(t=>t.id===ME),s=pVals().reduce((a,b)=>a+b,0);
+ $('#ptot').textContent=s;$('#perr').textContent=s>me.c?'Te pasas de créditos: reduce alguna puja.':'';$('#sendb').disabled=s>me.c||left()<=0;
+ const e=$('#pst');if(e){e.textContent='';delete e.dataset.err}}
+async function pSend(){const e=$('#pst');e.textContent='Enviando…';const r=await api('bid',{code:CODE,id:ME,b:pVals()});
+ if(r.error){e.textContent='';$('#perr').textContent=r.error}else e.textContent='Pujas recibidas ✓'}
+home();
+</script></body></html>

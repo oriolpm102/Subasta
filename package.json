@@ -1,0 +1,8 @@
+{
+  "name": "la-gran-subasta",
+  "version": "1.0.0",
+  "description": "Subasta por equipos con pujas secretas, 20 rondas y 3 cartas por ronda",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
